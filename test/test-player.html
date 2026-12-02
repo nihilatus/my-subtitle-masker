@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subtitle Masker — 內嵌字幕測試播放器</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+      gap: 16px;
+    }
+    h1 { margin: 0; font-size: 20px; }
+    p { margin: 0; color: #94a3b8; font-size: 13px; text-align: center; max-width: 720px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: #334155; }
+    button.primary { background: #4f46e5; border-color: #6366f1; color: #fff; }
+    button.primary:hover { background: #4338ca; }
+    .player-shell {
+      position: relative;
+      width: min(900px, 94vw);
+      height: 506px;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .player-shell:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      border: none;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <h1>Subtitle Masker 內嵌硬字幕測試播放器</h1>
+  <p>
+    此頁面透過 Canvas 即時產生含「內嵌硬字幕」的 HTML5 影片串流。你可以切換不同影片長寬比（測試黑邊比例對齊）與「容器全螢幕」，驗證擴充功能遮罩是否精準跟隨字幕位置。
+  </p>
+
+  <div class="controls">
+    <button type="button" id="ratio169">影片比例 16:9</button>
+    <button type="button" id="ratio43">影片比例 4:3（左右黑邊）</button>
+    <button type="button" id="ratio219">影片比例 21:9（上下黑邊）</button>
+    <button type="button" id="playPauseBtn">暫停 / 播放</button>
+    <button type="button" id="fsBtn" class="primary">切換容器全螢幕</button>
+  </div>
+
+  <div id="playerShell" class="player-shell">
+    <video id="demoVideo" autoplay muted playsinline></video>
+  </div>
+
+  <script>
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const video = document.getElementById('demoVideo');
+    const playerShell = document.getElementById('playerShell');
+
+    const scenes = [
+      {
+        label: '單行短字幕',
+        lines: ['「只有這幾個字！」'],
+      },
+      {
+        label: '無字幕空畫面（智慧模式應完全透明）',
+        lines: [],
+      },
+      {
+        label: '雙行不等寬字幕',
+        lines: ['「上面這行比較短」', '“Bottom line is much wider to verify multi-box masking!”'],
+      },
+      {
+        label: '單行長字幕',
+        lines: ['「切換全螢幕或改變長寬比時，動態遮罩會緊密跟隨文字寬度。」'],
+      },
+      {
+        label: '無字幕空畫面',
+        lines: [],
+      },
+      {
+        label: '雙行雙語字幕',
+        lines: ['這是一段內嵌中文字幕', 'English line right below'],
+      },
+    ];
+
+    let frameCount = 0;
+    let paused = false;
+
+    function setCanvasRatio(w, h) {
+      canvas.width = w;
+      canvas.height = h;
+      const stream = canvas.captureStream(30);
+      video.srcObject = stream;
+      video.play().catch(() => {});
+    }
+
+    function drawFrame() {
+      if (!paused) {
+        frameCount += 1;
+        const w = canvas.width;
+        const h = canvas.height;
+
+        // Animated gradient backdrop
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        const hue1 = (frameCount * 0.4) % 360;
+        const hue2 = (hue1 + 70) % 360;
+        grad.addColorStop(0, `hsl(${hue1}, 42%, 22%)`);
+        grad.addColorStop(1, `hsl(${hue2}, 48%, 16%)`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Floating geometric accent
+        const cx = w * 0.5 + Math.cos(frameCount * 0.025) * w * 0.22;
+        const cy = h * 0.4 + Math.sin(frameCount * 0.03) * h * 0.12;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(w, h) * 0.1, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(129, 140, 248, 0.35)';
+        ctx.fill();
+
+        const scene = scenes[Math.floor(frameCount / 110) % scenes.length];
+
+        // Top-left video dimension & current scene indicator
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        ctx.font = `600 ${Math.round(h * 0.032)}px system-ui, sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(`Demo Video ${w}×${h}  |  ${scene.label}`, w * 0.03, h * 0.07);
+
+        // Burned-in hardcoded subtitle(s) near the bottom (80%~92% height)
+        if (scene.lines.length > 0) {
+          const fontSize = Math.round(h * 0.046);
+          ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = Math.max(4, fontSize * 0.14);
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)';
+          ctx.fillStyle = '#fef08a';
+
+          const lineGap = fontSize * 1.42;
+          const baseCenterY = h * 0.86;
+          const startY =
+            scene.lines.length === 1
+              ? baseCenterY
+              : baseCenterY - ((scene.lines.length - 1) * lineGap) / 2;
+
+          for (let i = 0; i < scene.lines.length; i += 1) {
+            const lineY = startY + i * lineGap;
+            ctx.strokeText(scene.lines[i], w * 0.5, lineY);
+            ctx.fillText(scene.lines[i], w * 0.5, lineY);
+          }
+        }
+      }
+
+      requestAnimationFrame(drawFrame);
+    }
+
+    document.getElementById('ratio169').addEventListener('click', () => setCanvasRatio(1280, 720));
+    document.getElementById('ratio43').addEventListener('click', () => setCanvasRatio(960, 720));
+    document.getElementById('ratio219').addEventListener('click', () => setCanvasRatio(1260, 540));
+
+    document.getElementById('playPauseBtn').addEventListener('click', () => {
+      paused = !paused;
+      if (paused) video.pause();
+      else video.play().catch(() => {});
+    });
+
+    document.getElementById('fsBtn').addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await playerShell.requestFullscreen();
+      }
+    });
+
+    setCanvasRatio(1280, 720);
+    requestAnimationFrame(drawFrame);
+  </script>
+</body>
+</html>

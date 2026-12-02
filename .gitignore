@@ -1,0 +1,41 @@
+# Build & packaging outputs
+dist/
+*.zip
+*.crx
+*.pem
+
+# Large third-party AI model & ONNX Runtime Web binaries
+# Re-downloadable via: python scripts/download_ai_assets.py
+models/
+vendor/ort/
+
+# Environment & secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node.js
+node_modules/
+npm-debug.log*
+
+# Logs & temporary files
+*.log
+*.tmp
+*.map
+
+# OS generated files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor / IDE settings
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

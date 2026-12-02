@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "Subtitle Masker — 影片內嵌字幕模糊遮罩",
+  "version": "1.0.0",
+  "description": "在網頁影片上覆蓋可自由拖曳與縮放的模糊遮罩，遮蔽無法關閉的內嵌硬字幕，支援智慧貼字、全螢幕跟隨與懸停偷看原字幕。",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "offscreen"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Subtitle Masker",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "all_frames": true,
+      "run_at": "document_end",
+      "js": [
+        "shared/defaults.js",
+        "shared/text-detector-core.js",
+        "shared/dbnet-postprocess.js",
+        "shared/frame-scheduler.js",
+        "content/video-tracker.js",
+        "content/ai-backend.js",
+        "content/subtitle-detector.js",
+        "content/overlay.js",
+        "content/content.js"
+      ]
+    }
+  ]
+}

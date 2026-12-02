@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subtitle Masker</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <div class="brand-title">Subtitle Masker</div>
+      <div class="site-meta">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="siteName" class="site-name">偵測中...</span>
+      </div>
+    </div>
+    <label class="switch" title="在此網站啟用或停用字幕遮罩">
+      <input id="enabledToggle" type="checkbox">
+      <span class="switch-track"></span>
+    </label>
+  </header>
+
+  <main id="controlsPanel" class="panel">
+    <section class="card">
+      <div class="control-row">
+        <div class="control-header">
+          <label for="blurRange">模糊強度</label>
+          <span id="blurValue" class="value-badge">12 px</span>
+        </div>
+        <input id="blurRange" type="range" min="0" max="30" step="1" value="12">
+      </div>
+
+      <div class="control-row">
+        <div class="control-header">
+          <label for="opacityRange">背景透明度</label>
+          <span id="opacityValue" class="value-badge">35%</span>
+        </div>
+        <input id="opacityRange" type="range" min="0" max="100" step="1" value="35">
+      </div>
+
+      <div class="control-row">
+        <div class="control-header">
+          <label for="radiusRange">遮罩圓角</label>
+          <span id="radiusValue" class="value-badge">8 px</span>
+        </div>
+        <input id="radiusRange" type="range" min="0" max="24" step="1" value="8">
+      </div>
+
+      <div class="control-row">
+        <div class="control-header">
+          <span>遮罩色調</span>
+        </div>
+        <div class="swatch-group" id="tintGroup" role="group" aria-label="遮罩色調">
+          <button type="button" class="swatch is-active" data-color="#000000" title="深黑">
+            <span class="swatch-dot" style="background:#000000"></span>深黑
+          </button>
+          <button type="button" class="swatch" data-color="#1e293b" title="深灰藍">
+            <span class="swatch-dot" style="background:#1e293b"></span>深灰
+          </button>
+          <button type="button" class="swatch" data-color="#ffffff" title="霧白">
+            <span class="swatch-dot" style="background:#ffffff"></span>霧白
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toggle-item">
+        <div class="toggle-text">
+          <div class="toggle-title">智慧貼字偵測（動態多區塊）</div>
+          <div class="toggle-desc">僅模糊框內有字的地方，無字幕時自動透明</div>
+        </div>
+        <label class="switch">
+          <input id="smartDetectToggle" type="checkbox">
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <div id="smartSubcontrols" class="smart-subcontrols" hidden>
+        <div class="divider"></div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <span>偵測引擎模式</span>
+            <span id="detectModeBadge" class="value-badge">WebGPU AI</span>
+          </div>
+          <div class="mode-group" id="detectModeGroup" role="group" aria-label="偵測引擎模式">
+            <button type="button" class="mode-btn is-active" data-mode="ai" title="PP-OCRv4 輕量文字偵測 AI，優先使用 WebGPU 加速，不支援時自動改用 WASM">
+              <span class="mode-title">輕量 AI</span>
+              <span class="mode-sub">WebGPU・精準防誤遮</span>
+            </button>
+            <button type="button" class="mode-btn" data-mode="cv" title="傳統輕量規則演算法，零額外 GPU 負擔">
+              <span class="mode-title">極速規則</span>
+              <span class="mode-sub">純 CV・極速省電</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="control-header">
+            <label for="sensitivityRange">偵測靈敏度</label>
+            <span id="sensitivityValue" class="value-badge">55</span>
+          </div>
+          <input id="sensitivityRange" type="range" min="20" max="90" step="1" value="55">
+          <div class="range-hints">
+            <span id="sensHintLow">嚴格（少誤判）</span>
+            <span id="sensHintHigh">寬鬆（高召回）</span>
+          </div>
+        </div>
+
+        <div id="smartStatusBar" class="smart-status">
+          <span id="smartStatusDot" class="smart-status-dot"></span>
+          <span id="smartStatusText">待命中・播放影片後自動偵測</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toggle-item">
+        <div class="toggle-text">
+          <div class="toggle-title">鎖定遮罩（防誤觸）</div>
+          <div class="toggle-desc">點擊穿透回影片播放器</div>
+        </div>
+        <label class="switch">
+          <input id="lockedToggle" type="checkbox">
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="toggle-item">
+        <div class="toggle-text">
+          <div class="toggle-title">懸停偷看原字幕</div>
+          <div class="toggle-desc">滑鼠移上遮罩時暫時變透明</div>
+        </div>
+        <label class="switch">
+          <input id="hoverPeekToggle" type="checkbox" checked>
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="toggle-item">
+        <div class="toggle-text">
+          <div class="toggle-title">暫停時自動隱藏遮罩</div>
+          <div class="toggle-desc">影片暫停時收起，播放時恢復</div>
+        </div>
+        <label class="switch">
+          <input id="hideWhenPausedToggle" type="checkbox">
+          <span class="switch-track"></span>
+        </label>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button id="resetBtn" type="button" class="btn-secondary">重設遮罩位置</button>
+    </div>
+  </main>
+
+  <div id="unsupportedNotice" class="notice" hidden>
+    <div>此頁面無法直接連線擴充功能（例如瀏覽器設定頁、Chrome 線上應用程式商店，或未開啟「允許存取檔案網址」的本機檔案）。</div>
+    <div id="unsupportedDetail" class="notice-detail" hidden></div>
+    <button id="retryConnectBtn" type="button" class="btn-secondary">重新連線此分頁</button>
+    <button id="disableAllBtn" type="button" class="btn-danger">緊急停用所有網站遮罩</button>
+  </div>
+
+  <details id="enabledSitesSection" class="sites-section">
+    <summary class="sites-summary">
+      <span>已啟用網站</span>
+      <span id="enabledSitesCount" class="value-badge">0</span>
+    </summary>
+    <div id="enabledSitesList" class="sites-list"></div>
+  </details>
+
+  <script src="../shared/defaults.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
