@@ -1,21 +1,30 @@
 <#
 .SYNOPSIS
-  Creates a clean Chrome Web Store submission ZIP for Subtitle Masker.
+  Creates a complete, ready-to-load ZIP package for Subtitle Masker.
 .DESCRIPTION
-  Runs unit tests (if Node.js is available) and the MV3 compliance verifier,
-  then packages ONLY the runtime files required by Chrome into
-  dist/subtitle-masker-v<version>.zip.
+  Ensures AI runtime/model assets are downloaded, runs the MV3 compliance
+  verifier and unit tests (if Node.js is available), then packages ONLY the
+  runtime files required by Chrome into dist/subtitle-masker-v<version>.zip.
 #>
 
 [CmdletBinding()]
 param(
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$SkipDownload
 )
 
 $ErrorActionPreference = 'Stop'
 
 $RootDir = Split-Path -Parent $PSScriptRoot
 Set-Location $RootDir
+
+if (-not $SkipDownload) {
+    Write-Host '==> Ensuring AI runtime & model assets are present...' -ForegroundColor Cyan
+    python scripts/download_ai_assets.py
+    if ($LASTEXITCODE -ne 0) {
+        throw 'download_ai_assets.py failed. Aborting package.'
+    }
+}
 
 if (-not $SkipTests) {
     Write-Host '==> Running MV3 & static compliance check...' -ForegroundColor Cyan
@@ -26,7 +35,7 @@ if (-not $SkipTests) {
 
     if (Get-Command node -ErrorAction SilentlyContinue) {
         Write-Host '==> Running unit tests...' -ForegroundColor Cyan
-        node --test test/geometry.test.mjs test/text-detector.test.mjs test/frame-scheduler.test.mjs
+        node --test test/geometry.test.mjs test/text-detector.test.mjs test/frame-scheduler.test.mjs test/dbnet-postprocess.test.mjs
         if ($LASTEXITCODE -ne 0) {
             throw 'Unit tests failed. Aborting package.'
         }
@@ -52,10 +61,14 @@ if (Test-Path $ZipPath) {
 # Whitelist ONLY files and directories required by Chrome at runtime
 $IncludeItems = @(
     'manifest.json',
+    'background',
+    'offscreen',
     'icons',
     'popup',
     'content',
-    'shared'
+    'shared',
+    'models',
+    'vendor'
 )
 
 $StagingDir = Join-Path ([System.IO.Path]::GetTempPath()) ("subtitle-masker-pkg-" + [System.Guid]::NewGuid().ToString('N'))
@@ -71,9 +84,9 @@ try {
     }
 
     # Remove OS junk files if any slipped into whitelisted folders
-    Get-ChildItem -Path $StagingDir -Recurse -Force -Include '.DS_Store', 'Thumbs.db', '*.map' | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -Path $StagingDir -Recurse -Force -Include '.DS_Store', 'Thumbs.db', '*.map', '*.tmp' | Remove-Item -Force -ErrorAction SilentlyContinue
 
-    # Build ZIP with forward-slash entry paths (ZIP spec & Chrome Web Store friendly)
+    # Build ZIP with forward-slash entry paths (cross-platform ZIP spec friendly)
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -95,8 +108,8 @@ try {
 
     # Report packaged contents
     $zipInfo = Get-Item $ZipPath
-    $sizeKB = [Math]::Round($zipInfo.Length / 1KB, 2)
-    Write-Host "`n==> Packaged successfully: $ZipPath ($sizeKB KB)" -ForegroundColor Green
+    $sizeMB = [Math]::Round($zipInfo.Length / 1MB, 2)
+    Write-Host "`n==> Packaged successfully: $ZipPath ($sizeMB MB)" -ForegroundColor Green
 
     $verifyZip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
     try {

@@ -1,0 +1,106 @@
+name: Package & Release Extension
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Download AI runtime & model assets
+        run: python scripts/download_ai_assets.py
+
+      - name: Run MV3 & static compliance verifier
+        run: python test/verify_extension.py
+
+      - name: Run unit tests
+        run: node --test test/geometry.test.mjs test/text-detector.test.mjs test/frame-scheduler.test.mjs test/dbnet-postprocess.test.mjs
+
+      - name: Package complete extension ZIP
+        id: package
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import zipfile
+
+          with open("manifest.json", "r", encoding="utf-8") as f:
+              version = json.load(f)["version"]
+
+          os.makedirs("dist", exist_ok=True)
+          zip_name = f"subtitle-masker-v{version}.zip"
+          zip_path = os.path.join("dist", zip_name)
+
+          include_items = [
+              "manifest.json",
+              "background",
+              "offscreen",
+              "icons",
+              "popup",
+              "content",
+              "shared",
+              "models",
+              "vendor",
+          ]
+          excluded_names = {".DS_Store", "Thumbs.db"}
+          excluded_exts = (".map", ".tmp")
+
+          count = 0
+          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              for item in include_items:
+                  if os.path.isfile(item):
+                      zf.write(item, item)
+                      count += 1
+                  elif os.path.isdir(item):
+                      for root, _, files in os.walk(item):
+                          for fname in sorted(files):
+                              if fname in excluded_names or fname.endswith(excluded_exts):
+                                  continue
+                              full_path = os.path.join(root, fname)
+                              arcname = os.path.relpath(full_path, ".").replace("\\", "/")
+                              zf.write(full_path, arcname)
+                              count += 1
+                  else:
+                      raise FileNotFoundError(f"Required runtime path not found: {item}")
+
+          size_mb = os.path.getsize(zip_path) / (1024 * 1024)
+          print(f"Packaged {zip_path} ({count} files, {size_mb:.2f} MB)")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"zip_path={zip_path}\n")
+              out.write(f"zip_name={zip_name}\n")
+              out.write(f"version={version}\n")
+          PY
+
+      - name: Upload ZIP as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: subtitle-masker-v${{ steps.package.outputs.version }}
+          path: ${{ steps.package.outputs.zip_path }}
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: ${{ steps.package.outputs.zip_path }}

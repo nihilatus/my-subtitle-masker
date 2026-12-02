@@ -25,7 +25,19 @@
 
 ## 安裝方式
 
-本專案無需編譯建置，可直接以 Chrome 開發者模式載入：
+### 方式一：從 GitHub Releases 下載完整包（推薦）
+
+已預先包含 AI 字幕偵測所需的 ONNX Runtime Web 與模型，下載解壓後即可直接載入，無需安裝任何工具：
+
+1. 前往本專案的 **Releases** 頁面，下載最新版本的 `subtitle-masker-vX.Y.Z.zip` 並解壓縮至固定資料夾（使用期間請勿刪除該資料夾）。
+2. 開啟 Chrome 並前往 `chrome://extensions/`。
+3. 開啟右上角的 **「開發人員模式」**。
+4. 點擊 **「載入未封裝項目」**，選擇剛才解壓縮後的資料夾（包含 `manifest.json` 的那層）。
+5. 建議將工具列中的 **Subtitle Masker** 圖示釘選，方便快速開關。
+
+### 方式二：從原始碼安裝（開發者）
+
+本專案無需編譯建置，克隆後下載 AI 資源即可載入：
 
 1. 下載或複製本專案至本機資料夾。
 2. 下載本機 AI 偵測所需的 ONNX Runtime Web 與 PP-OCRv4 模型資源（需 Python 3，檔案會下載至 `vendor/ort/` 與 `models/`，不含於 Git 倉庫中）：
@@ -36,10 +48,7 @@
 
    > 若暫不下載，仍可使用內建純 JS 影像文字偵測與固定遮罩模式。
 
-3. 開啟 Chrome 並前往 `chrome://extensions/`。
-4. 開啟右上角的 **「開發人員模式」**。
-5. 點擊 **「載入未封裝項目」**，選擇專案根目錄（包含 `manifest.json` 的資料夾）。
-6. 建議將工具列中的 **Subtitle Masker** 圖示釘選，方便快速開關。
+3. 依「方式一」步驟 2–5 透過 Chrome「載入未封裝項目」選擇專案根目錄即可。
 
 > **提示**：若要在瀏覽器開啟本機 HTML／影片檔（`file://`）時使用，請在 `chrome://extensions/` 中進入 Subtitle Masker 的「詳細資訊」，並開啟 **「允許存取檔案網址」**。
 
@@ -93,7 +102,7 @@ my-subtitle-masker/
 ### 執行單元測試（需 Node.js 18+）
 
 ```bash
-node --test test/geometry.test.mjs test/text-detector.test.mjs test/frame-scheduler.test.mjs
+node --test test/geometry.test.mjs test/text-detector.test.mjs test/frame-scheduler.test.mjs test/dbnet-postprocess.test.mjs
 ```
 
 ### 執行 Manifest V3 與靜態合規檢查（需 Python 3）
@@ -105,6 +114,23 @@ python test/verify_extension.py
 ### 本機手動測試
 
 可直接以瀏覽器開啟 `test/test-player.html`（需開啟「允許存取檔案網址」，或以任意本機靜態伺服器提供服務）來測試遮罩拖曳、全螢幕跟隨與智慧偵測效果。
+
+---
+
+## 打包與發布
+
+- **自動發布（GitHub Actions）**：更新 `manifest.json` 的 `version` 後，推送對應的 `v*` 標籤即可自動跑測試、抓取 AI 資源、打包完整 ZIP 並建立 GitHub Release：
+
+  ```bash
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+
+- **本機打包（Windows PowerShell）**：於專案根目錄執行以下腳本，會在 `dist/` 產生含 AI 資源的完整 `subtitle-masker-v<version>.zip`：
+
+  ```powershell
+  .\scripts\package-extension.ps1
+  ```
 
 ---
 
