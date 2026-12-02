@@ -25,13 +25,21 @@
 
 ## 安裝方式
 
-本專案無需建置步驟，可直接以 Chrome 開發者模式載入：
+本專案無需編譯建置，可直接以 Chrome 開發者模式載入：
 
 1. 下載或複製本專案至本機資料夾。
-2. 開啟 Chrome 並前往 `chrome://extensions/`。
-3. 開啟右上角的 **「開發人員模式」**。
-4. 點擊 **「載入未封裝項目」**，選擇專案根目錄（包含 `manifest.json` 的資料夾）。
-5. 建議將工具列中的 **Subtitle Masker** 圖示釘選，方便快速開關。
+2. 下載本機 AI 偵測所需的 ONNX Runtime Web 與 PP-OCRv4 模型資源（需 Python 3，檔案會下載至 `vendor/ort/` 與 `models/`，不含於 Git 倉庫中）：
+
+   ```bash
+   python scripts/download_ai_assets.py
+   ```
+
+   > 若暫不下載，仍可使用內建純 JS 影像文字偵測與固定遮罩模式。
+
+3. 開啟 Chrome 並前往 `chrome://extensions/`。
+4. 開啟右上角的 **「開發人員模式」**。
+5. 點擊 **「載入未封裝項目」**，選擇專案根目錄（包含 `manifest.json` 的資料夾）。
+6. 建議將工具列中的 **Subtitle Masker** 圖示釘選，方便快速開關。
 
 > **提示**：若要在瀏覽器開啟本機 HTML／影片檔（`file://`）時使用，請在 `chrome://extensions/` 中進入 Subtitle Masker 的「詳細資訊」，並開啟 **「允許存取檔案網址」**。
 
@@ -109,3 +117,11 @@ python test/verify_extension.py
 | `<all_urls>`（Content Script） | 支援在各類影片網站與嵌入式 iframe 內偵測 `<video>` 元素（新網站預設停用，僅於使用者主動啟用後才渲染遮罩）。 |
 
 本擴充功能不會收集、傳送或上傳任何瀏覽紀錄、影片內容或個人資料。
+
+---
+
+## 授權條款
+
+本專案採用 [MIT License](LICENSE) 授權。
+
+> 透過 `scripts/download_ai_assets.py` 下載的第三方元件（ONNX Runtime Web 與 PP-OCRv4 模型）各自依循其原專案之授權條款。
