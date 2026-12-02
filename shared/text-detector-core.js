@@ -949,7 +949,8 @@
       const aspect = spanCols / spanRows;
       const compCenterX = ((comp.minC + comp.maxC + 1) * 0.5) / cols;
       const compOffCenter = Math.abs(compCenterX - 0.5);
-      if (spanRows > maxSingleLineRows + 3 || aspect < 0.82) continue;
+      const minGateAAspect = compOffCenter <= 0.16 ? 0.72 : 0.82;
+      if (spanRows > maxSingleLineRows + 3 || aspect < minGateAAspect) continue;
       if (spanCols <= 6 && compOffCenter > 0.08 && aspect < 1.35) continue;
 
       // Reject sparse diagonal shapes (text lines have solid horizontal fill)
@@ -1039,7 +1040,7 @@
       if (spanRows > maxSingleLineRows || aspect < 1.25) {
         const isHighPurityCenteredShort =
           compOffCenter <= 0.16 &&
-          aspect >= 0.85 &&
+          aspect >= 0.72 &&
           perCellDensity >= minPerCellDensity + 2.5 &&
           rhrPerCol >= minRhrPerCol + 0.35 &&
           thinRatio >= 0.84 &&
@@ -1051,7 +1052,7 @@
       // Gate E: Stricter bar for small off-center candidates (e.g. uniform badges/icons near edges)
       const centerX = ((comp.minC + comp.maxC + 1) * 0.5) / cols;
       const offCenter = Math.abs(centerX - 0.5);
-      if (spanCols <= 8 && offCenter > 0.14) {
+      if ((spanCols <= 8 && offCenter > 0.14) || (spanCols <= 6 && offCenter > 0.08)) {
         if (perCellDensity < minPerCellDensity + 2.0 || rhrPerCol < minRhrPerCol + 0.12) {
           continue;
         }
@@ -1109,9 +1110,9 @@
 
     // 7c. Surgical Post-Validation Line-End Extension:
     // Strictly within each validated line's vertical band [minR..maxR], walk up to 4 cells (16px)
-    // outward on both ends (allowing at most 1 empty gap cell) to lock outer punctuation (「」！？。…)
+    // outward on both ends (allowing at most 2 empty gap cells) to lock outer punctuation (「」！？。…)
     // and thin edge characters (一, 了, I, a) on Frame 0 without leaking into adjacent anime art.
-    const maxEndGap = 1;
+    const maxEndGap = 2;
     const maxEndWalk = 4;
     for (const comp of lineMerged) {
       const minColContrast = Math.max(80, Math.round((comp.p98 - comp.p05) * 0.52));
@@ -1240,10 +1241,21 @@
 
           const minBandScore = Math.max(4, Math.floor(maxBandScore * 0.42));
           const minBandHpx = Math.max(4, Math.floor(maxBandHpx * 0.35));
+          const bandMinBright = Math.max(185, (comp.p98 || 235) - 38);
           for (const b of rawBands) {
             const bHeight = b.end - b.start + 1;
             if (bHeight >= 5 && b.peak >= minBandScore && b.hpx >= minBandHpx) {
-              bands.push([pxY0 + b.start, pxY0 + b.end + 1]);
+              // Verify band contains bright glyph pixels near component p98 (rejects dimmer anime hand/skin bands)
+              let bandBrightPx = 0;
+              for (let i = b.start; i <= b.end; i += 1) {
+                const pRow = (pxY0 + i) * width;
+                for (let px = pxX0; px < pxX1; px += 1) {
+                  if (luma[pRow + px] >= bandMinBright) bandBrightPx += 1;
+                }
+              }
+              if (bandBrightPx >= 4) {
+                bands.push([pxY0 + b.start, pxY0 + b.end + 1]);
+              }
             }
           }
 
@@ -1286,11 +1298,11 @@
           }
         }
 
-        // Top/Bottom Horizontal Cap Recovery (up to ~15% ROI height, climbing past comp.minR if needed):
+        // Top/Bottom Horizontal Cap Recovery (up to ~10% ROI height, climbing past comp.minR if needed):
         // Recovers pure horizontal top/bottom glyph bars (e.g. 可, 是, 不, 正, E, Z) whose top bar has
         // bright outlined vertical transitions (vStrokePx) but low hStrokePx (excluded by Step 4).
-        const maxCapWalk = Math.max(6, Math.min(13, Math.round(height * 0.15)));
-        const capMinBright = Math.max(205, (comp.p98 || 245) - 25);
+        const maxCapWalk = Math.max(4, Math.min(8, Math.round(height * 0.1)));
+        const capMinBright = Math.max(210, (comp.p98 || 245) - 20);
         const capTopLimit = Math.max(bIdx > 0 ? bands[bIdx - 1][1] : 0, tightY0 - maxCapWalk);
         const capBotLimit = Math.min(
           bIdx + 1 < bands.length ? bands[bIdx + 1][0] : height,
@@ -1313,7 +1325,8 @@
               }
             }
           }
-          return brightV >= 3;
+          const minCapBrightV = Math.max(4, Math.round((bandX1 - bandX0) * 0.08));
+          return brightV >= minCapBrightV;
         };
 
         let gap = 0;
@@ -1324,7 +1337,7 @@
             gap = 0;
           } else {
             gap += 1;
-            if (gap > 3) break;
+            if (gap > 2) break;
           }
         }
         tightY0 = bestTop;
@@ -1337,7 +1350,7 @@
             gap = 0;
           } else {
             gap += 1;
-            if (gap > 3) break;
+            if (gap > 2) break;
           }
         }
         tightY1 = bestBot;
@@ -1426,6 +1439,17 @@
 
     update(detectedBoxes, nowMs = Date.now()) {
       const dets = Array.isArray(detectedBoxes) ? detectedBoxes : [];
+
+      // Prune expired tracks before matching so stale tentative glitches cannot resurrect
+      this.tracks = this.tracks.filter((tr) => {
+        const age = nowMs - tr.lastSeenAt;
+        if (!tr.confirmed) {
+          return age <= this.tentativeWindowMs;
+        }
+        const maxHold = tr.hits >= 2 ? this.holdMs : this.singleFrameHoldMs;
+        return age <= maxHold;
+      });
+
       const matchedTrackIdx = new Set();
       const matchedDetIdx = new Set();
 
