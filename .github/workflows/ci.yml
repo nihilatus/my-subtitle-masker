@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Download AI runtime & model assets
+        run: python scripts/download_ai_assets.py
+
+      - name: Run MV3 & static compliance verifier
+        run: python test/verify_extension.py
+
+      - name: Run unit tests
+        run: node --test test/geometry.test.mjs test/text-detector.test.mjs test/frame-scheduler.test.mjs test/dbnet-postprocess.test.mjs
